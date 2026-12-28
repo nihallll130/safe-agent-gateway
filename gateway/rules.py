@@ -137,9 +137,11 @@ def decide(role, tool, args, context, rules):
 
     if tool == "send_email" and details.to.split("@")[1].lower() != COMPANY_DOMAIN:
         problems.append(("outside", "Email is going outside the company"))
-        args["subject"], in_subject = hide_private_data(details.subject)
-        args["body"], in_body = hide_private_data(details.body)
-        found = in_subject + in_body
+        found = []
+        for name in ("subject", "body"):
+            if name in args:
+                args[name], kinds = hide_private_data(args[name])
+                found += kinds
         if "card number" in found:
             problems.append(("card_number", "It has a card number"))
         elif found:

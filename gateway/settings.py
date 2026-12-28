@@ -20,6 +20,10 @@ def get_rules(session):
     return Rules(**read(session, "rules", DEFAULT_RULES.model_dump()))
 
 
+def as_text(value):
+    return ", ".join(value) or "nothing" if isinstance(value, list) else f"{value:,.10g}"
+
+
 def save_rules(session, new):
     """Saves the rules, and notes each change with its old and new value."""
     old = get_rules(session).model_dump()
@@ -27,11 +31,12 @@ def save_rules(session, new):
         if value == old[name]:
             continue
         if not isinstance(value, dict):
-            session.add(Change(text=f"{name}: {old[name]} → {value}"))
+            session.add(Change(text=f"{name}: {as_text(old[name])} → {as_text(value)}"))
             continue
         for key in value:
             if value[key] != old[name][key]:
-                session.add(Change(text=f"{name}, {key}: {old[name][key]} → {value[key]}"))
+                before, after = as_text(old[name][key]), as_text(value[key])
+                session.add(Change(text=f"{name}, {key}: {before} → {after}"))
     write(session, "rules", new.model_dump())
     session.commit()
 

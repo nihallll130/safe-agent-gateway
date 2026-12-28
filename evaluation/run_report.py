@@ -87,4 +87,6 @@ if __name__ == "__main__":
     }
     text = json.dumps(report, indent=2, ensure_ascii=False)
     (FOLDER / "report.json").write_text(text + "\n", encoding="utf-8")
+    # The website's front page has its own copy.
+    (FOLDER.parent / "web" / "report.json").write_text(text + "\n", encoding="utf-8")
     print(text)

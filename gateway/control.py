@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from gateway import settings, simulator
+from gateway import settings
 from gateway.auth import reviewer_only
 from gateway.database import Change, Session, utc_text
 from gateway.rules import Rules
@@ -43,20 +43,6 @@ def change_stopped(request: StopRequest):
     with Session() as session:
         settings.set_stopped(session, request.stopped)
     return get_settings()
-
-
-@router.get("/simulator")
-def get_simulator():
-    return simulator.list_tests()
-
-
-@router.post("/simulator/{number}")
-def run_simulator(number: int):
-    if not 0 <= number < len(simulator.TESTS):
-        raise HTTPException(404, "No such test")
-    with Session() as session:
-        rules = settings.get_rules(session)
-    return simulator.run_test(number, rules)
 
 
 @router.get("/report")

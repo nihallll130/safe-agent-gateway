@@ -7,7 +7,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
-from gateway import control
+from gateway import control, demo
 from gateway.alerts import alert_text, needs_alert, send_alert
 from gateway.auth import current_agent, reviewer_only
 from gateway.database import Action, Session, create_tables, now, utc_text
@@ -32,6 +32,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Safe Agent Gateway", lifespan=lifespan)
 app.include_router(control.router)
+app.include_router(demo.router)
 
 
 class ActionRequest(BaseModel):
@@ -130,10 +131,9 @@ def request_action(
         if verdict.decision == ALLOW:
             run_and_save(session, action, verdict.args)
         # After an emergency stop, the team already knows.
-        elif verdict.reason != STOPPED and verdict.decision == BLOCK:
-            if needs_alert(name, verdict.reason, verdict.score):
-                text = alert_text(name, request.tool, verdict.reason, verdict.score)
-                later.add_task(send_alert, action.id, text)
+        elif verdict.reason != STOPPED and needs_alert(name, verdict.reason, verdict.score):
+            text = alert_text(name, request.tool, verdict.reason, verdict.score)
+            later.add_task(send_alert, action.id, text)
         return to_json(action)
 
 

@@ -4,6 +4,7 @@ By default it uses Ollama, which runs a free model on your own computer. To use
 another model, set AI_URL, AI_MODEL and AI_KEY in .env. Many AI companies accept
 the same "chat completions" format that is used here."""
 import os
+from functools import lru_cache
 
 import httpx
 
@@ -34,6 +35,7 @@ PIECE = 3000
 OVERLAP = 300
 
 
+@lru_cache(maxsize=1000)  # the same text again doesn't need a new question
 def ask_model(text):
     response = httpx.post(
         f"{AI_URL}/chat/completions",

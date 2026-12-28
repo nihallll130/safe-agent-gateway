@@ -7,8 +7,11 @@ from sqlalchemy import JSON, DateTime, Text, create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 # SQLite is one local file and needs no installation. To use PostgreSQL, set
-# DATABASE_URL=postgresql+psycopg://user:password@localhost/gateway
-engine = create_engine(os.environ.get("DATABASE_URL", "sqlite:///gateway.db"))
+# DATABASE_URL=postgresql://user:password@localhost/gateway
+url = os.environ.get("DATABASE_URL", "sqlite:///gateway.db")
+# Hosting companies write postgresql://, but SQLAlchemy needs the driver's name.
+url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(url)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 
