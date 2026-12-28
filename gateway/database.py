@@ -1,6 +1,7 @@
 """The history: one row for every action an agent asks for."""
 import os
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import JSON, DateTime, Text, create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -16,6 +17,12 @@ Session = sessionmaker(engine, expire_on_commit=False)
 
 def now():
     return datetime.now(timezone.utc)
+
+
+def utc_text(time):
+    if time.tzinfo is None:  # SQLite forgets the time zone, we save UTC
+        time = time.replace(tzinfo=timezone.utc)
+    return time.isoformat()
 
 
 class Base(DeclarativeBase):
@@ -43,6 +50,27 @@ class Action(Base):
     # or blocked.
     status: Mapped[str] = mapped_column(Text)
     result: Mapped[str] = mapped_column(Text, default="")
+    # Was the team told? Empty, sent or failed.
+    alert: Mapped[str] = mapped_column(Text, default="")
+
+
+class Setting(Base):
+    """A setting that a human can change on the website."""
+
+    __tablename__ = "settings"
+
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
+
+
+class Change(Base):
+    """A note of each change to the settings: when, and from what to what."""
+
+    __tablename__ = "changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    text: Mapped[str] = mapped_column(Text)
 
 
 def create_tables():

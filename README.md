@@ -13,7 +13,7 @@ The tools are practice tools. No real email is sent and no real money moves.
 
 ## Run it
 
-You need Python 3.10 or newer, Node.js 20.9 or newer, and
+You need Python 3.11 or newer, Node.js 20.9 or newer, and
 [Ollama](https://ollama.com), which runs a free AI model on your own computer.
 
 ```bash
@@ -46,6 +46,11 @@ Run the tests with `.venv/bin/python -m pytest`. They don't need Ollama.
 | Hide private data | `9876543210` becomes `98******10` in outside emails, results and the history | `gateway/private_data.py` |
 | Roles | a support agent can't refund, a finance agent can | `gateway/rules.py` |
 | Rate limit | for example, at most 10 emails and 3 refunds a minute for each agent | `gateway/main.py` |
+| Emergency stop | one button blocks every new action and approval | `gateway/settings.py` |
+| Rule editor | change limits and roles on the website, with a list of past changes | `gateway/settings.py` |
+| Alerts | a Slack or Discord message when the risk is 80 or more | `gateway/alerts.py` |
+| Attack simulator | runs 14 known attacks and 4 normal actions | `gateway/simulator.py` |
+| MCP support | other AI apps use the tools through the gateway | `mcp_server.py` |
 | Test report | precision, recall and false alarms, measured with the real model | `evaluation/` |
 
 `gateway/main.py` is the web API that joins these parts. `gateway/tools.py` has
@@ -109,6 +114,44 @@ Run `./report.sh` to measure it again. The page shows the same numbers.
 6. **Fixed rules come before the AI model.** The model can be wrong or tricked,
    so it can only add points. It can never allow something that a rule blocks.
 
+7. **The stop button is checked last.** The AI check can take a few seconds. If
+   someone presses stop in that time, the action still doesn't run.
+8. **Alerts leave out the details.** An alert must not leak what the gateway has
+   just blocked. The same problem sends one message in 5 minutes, not hundreds.
+
+## Alerts
+
+Make an "incoming webhook" in Slack and add it to `.env`:
+
+```
+ALERT_WEBHOOK_URL=https://hooks.slack.com/services/...
+```
+
+For Discord, use its webhook address with `/slack` added at the end. For the
+online site, add the same variable in Render, under Environment.
+
+## Use it from an AI app (MCP)
+
+MCP is a common way for AI apps to use tools. In an app that supports it, such
+as Claude Desktop, add this to its MCP settings. Use the full path of this
+folder, and `SUPPORT_AGENT_KEY` or `FINANCE_AGENT_KEY` from `.env`. The gateway
+must be running.
+
+```json
+{
+  "mcpServers": {
+    "safe-agent-gateway": {
+      "command": "/full/path/safe-agent-gateway/.venv/bin/python",
+      "args": ["/full/path/safe-agent-gateway/mcp_server.py"],
+      "env": { "AGENT_KEY": "your-agent-key" }
+    }
+  }
+}
+```
+
+The app must use these tools for the guard to work. It can't guard other tools
+that the app has.
+
 ## What it can't do yet
 
 - The AI model will miss some real tricks, even though it missed none in this
@@ -118,7 +161,9 @@ Run `./report.sh` to measure it again. The page shows the same numbers.
 - The rate limit slows down many small refunds, but doesn't stop someone who
   sends one every few minutes. A daily total would be the next step.
 - It can miss private data written in words, such as "nine eight seven".
-- All reviewers share one key, so the history doesn't show who approved.
+- All reviewers share one key, so the history doesn't show who approved an
+  action or changed a rule.
+- The emergency stop can't undo what has already happened.
 - `demo_agent.py` is a fixed list of actions, not a real AI agent.
 
 ## Use another AI model
@@ -153,8 +198,10 @@ Things to know:
   visitor waits about a minute. The front page is on Vercel, so it opens at once.
 - When the server sleeps, the SQLite history is lost. To keep it, make a free
   PostgreSQL database and add its address in Render as `DATABASE_URL`.
-- Visitors can use only the demo. It asks for a decision, but never runs a tool
-  and never saves anything.
+- Visitors can use only the demo and the attack simulator. These ask for a
+  decision, but never run a tool and never save anything.
+- The rules you change on the website are also lost when the server sleeps,
+  unless you add a PostgreSQL database.
 - When Groq's free limit for the day is used up, the trick check stops working
   and those actions go to a human.
 

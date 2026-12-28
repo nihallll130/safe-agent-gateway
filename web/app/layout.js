@@ -19,6 +19,7 @@ export default function Layout({ children }) {
             <Link href="/#how">How it works</Link>
             <Link href="/#features">Features</Link>
             <Link href="/#results">Test results</Link>
+            <Link href="/attacks">Attack simulator</Link>
           </nav>
           <Link href="/demo" className="button primary">Try the demo</Link>
         </header>

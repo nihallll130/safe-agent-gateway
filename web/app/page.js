@@ -17,6 +17,10 @@ const FEATURES = [
   ["Roles", "A support agent can read orders. Only a finance agent can make a refund."],
   ["Rate limit", "An agent that suddenly sends 100 emails in a minute is stopped."],
   ["History", "Every action is saved with its decision and the reason."],
+  ["Emergency stop", "One button stops all agents at once, also in the middle of a check."],
+  ["Rule editor", "A person can change the limits and roles on the website, without new code."],
+  ["Alerts", "The team gets a message when something serious is blocked."],
+  ["MCP support", "Other AI apps that use this standard can work through the gateway."],
 ];
 
 export default function Home() {
@@ -113,6 +117,7 @@ export default function Home() {
       <section className="closing">
         <h2>Try to trick it yourself</h2>
         <Link href="/demo" className="button primary">Open the demo</Link>
+        <Link href="/attacks" className="button">Run known attacks</Link>
       </section>
     </main>
   );

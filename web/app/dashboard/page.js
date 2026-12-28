@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Context, DECISION_TEXT, Details, Score } from "../../components/action";
 import { callGateway } from "../../components/gateway";
 import { Report } from "../../components/report";
+import { Changes, RuleEditor, StopSwitch } from "../../components/settings";
 
 const STATUS_TEXT = {
   checking: "Checking",
@@ -38,6 +39,7 @@ export default function Dashboard() {
   const [actions, setActions] = useState(null);
   const [waiting, setWaiting] = useState([]);
   const [report, setReport] = useState(null);
+  const [settings, setSettings] = useState(null);
   const [message, setMessage] = useState("");
   const [answerError, setAnswerError] = useState("");
   const [busyId, setBusyId] = useState(null);
@@ -46,12 +48,14 @@ export default function Dashboard() {
     try {
       // Waiting actions are asked for separately, so an old one is never
       // hidden behind 100 newer actions.
-      const [newest, unanswered] = await Promise.all([
+      const [newest, unanswered, current] = await Promise.all([
         callGateway("/actions", { key }),
         callGateway("/actions?status=waiting", { key }),
+        callGateway("/settings", { key }),
       ]);
       setActions(newest);
       setWaiting(unanswered);
+      setSettings(current);
       setMessage("");
     } catch (error) {
       if (error.status === 401) {
@@ -89,6 +93,8 @@ export default function Dashboard() {
       setAnswerError(
         error.status === 409
           ? "That action was already answered."
+          : error.status === 423
+          ? "All agents are stopped. Start them before you approve."
           : "No confirmation came back. Check the history before you try again."
       );
     }
@@ -106,6 +112,8 @@ export default function Dashboard() {
 
       {key && actions && (
         <>
+          <StopSwitch stopped={settings.stopped} gatewayKey={key} onChange={setSettings} />
+
           <h2>Needs your answer ({waiting.length})</h2>
           {waiting.length === 0 && <p className="quiet">Nothing is waiting.</p>}
           {waiting.map((action) => (
@@ -161,6 +169,7 @@ export default function Dashboard() {
                       <td>
                         {STATUS_TEXT[action.status]}
                         <div className="quiet">{action.result}</div>
+                        {action.alert && <div className="quiet">Alert {action.alert}</div>}
                       </td>
                     </tr>
                   ))}
@@ -168,6 +177,10 @@ export default function Dashboard() {
               </table>
             </div>
           )}
+
+          <h2>Rules</h2>
+          <RuleEditor saved={settings.rules} gatewayKey={key} onChange={setSettings} />
+          <Changes changes={settings.changes} />
 
           <h2>Test report</h2>
           <Report report={report} />
