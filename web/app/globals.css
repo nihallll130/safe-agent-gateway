@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1c2321, #e6ebe9);
+  --quiet: light-dark(#5b6663, #9aa6a2);
+  --page: light-dark(#f6f7f7, #141817);
+  --card: light-dark(#ffffff, #1d2321);
+  --line: light-dark(#d5dbd9, #333c39);
+  --green: light-dark(#14693f, #6fd09c);
+  --amber: light-dark(#8a5200, #f0b45c);
+  --red: light-dark(#ad2525, #f58b84);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 24px; margin: 0 0 24px; }
+h2 { font-size: 18px; margin: 32px 0 12px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 4px 0 12px; }
+code { font-size: 0.95em; }
+.quiet { color: var(--quiet); }
+[role="alert"] { color: var(--red); }
+
+article { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; }
+article dl { margin: 0 0 16px; }
+
+dl { margin: 4px 0 0; font-size: 14px; }
+dl div { display: flex; gap: 8px; }
+dt { color: var(--quiet); flex: none; }
+dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+button { font: inherit; font-weight: 600; padding: 8px 18px; margin-right: 8px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+button.approve { background: #14693f; border-color: #14693f; color: #ffffff; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.sign-in { max-width: 360px; }
+.sign-in label { display: block; font-weight: 600; }
+.sign-in input { width: 100%; font: inherit; padding: 8px 10px; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.sign-in p { margin-top: 12px; color: var(--quiet); }
+
+.table { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--quiet); font-weight: 600; }
+.nowrap { white-space: nowrap; }
+.allow { color: var(--green); }
+.ask_human { color: var(--amber); }
+.block { color: var(--red); }
