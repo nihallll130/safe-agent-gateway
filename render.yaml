@@ -1,0 +1,28 @@
+# Tells Render how to run the gateway. See "Put it online" in the README.
+services:
+  - type: web
+    name: safe-agent-gateway
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn gateway.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      # Render makes these three secret keys itself.
+      - key: SUPPORT_AGENT_KEY
+        generateValue: true
+      - key: FINANCE_AGENT_KEY
+        generateValue: true
+      - key: REVIEWER_KEY
+        generateValue: true
+      # The AI model for the prompt injection check. Render asks you
+      # for the key, which is free at https://console.groq.com/keys
+      - key: AI_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_MODEL
+        value: openai/gpt-oss-20b
+      - key: AI_KEY
+        sync: false

@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
+from gateway import demo
 from gateway.database import Action, Session, create_tables, now
 from gateway.private_data import hide_private_data
 from gateway.rules import (
@@ -44,6 +45,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Safe Agent Gateway", lifespan=lifespan)
+app.include_router(demo.router)
 
 
 def key_matches(given, expected):
