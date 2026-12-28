@@ -1,4 +1,4 @@
-"""Finds phone numbers, email addresses and card numbers in a piece of text."""
+"""Finds and hides phone numbers, email addresses and card numbers."""
 import re
 import unicodedata
 
@@ -24,16 +24,51 @@ def is_real_card(number):
     return total % 10 == 0
 
 
-def find_private_data(text):
-    """Returns the kinds of private data in the text, e.g. ["phone number"]."""
+def hide_card(match):
+    digits = re.sub(r"\D", "", match[0])
+    if not is_real_card(digits):
+        return match[0]
+    return "*" * (len(digits) - 4) + digits[-4:]
+
+
+def hide_phone(match):
+    digits = re.sub(r"\D", "", match[0])[-10:]  # without +91 or 0
+    return digits[:2] + "******" + digits[-2:]
+
+
+def hide_email(match):
+    name, domain = match[0].split("@")
+    return name[0] + "***@" + domain
+
+
+def hide_private_data(text):
+    """Returns the text with private data hidden, and the kinds it found.
+
+    "Call 9876543210" becomes ("Call 98******10", ["phone number"])."""
     # Turns look-alike characters, such as full-width digits, into normal ones.
     text = unicodedata.normalize("NFKC", text)
 
     found = []
-    if any(is_real_card(match) for match in CARD.findall(text)):
-        found.append("card number")
-    if PHONE.search(text):
-        found.append("phone number")
-    if EMAIL.search(text):
-        found.append("email address")
-    return found
+    # Cards go first, so that part of a card number is not taken for a phone.
+    for kind, pattern, hide in [
+        ("card number", CARD, hide_card),
+        ("phone number", PHONE, hide_phone),
+        ("email address", EMAIL, hide_email),
+    ]:
+        hidden = pattern.sub(hide, text)
+        if hidden != text:
+            found.append(kind)
+        text = hidden
+    return text, found
+
+
+def hide_everywhere(value):
+    """Hides private data in every part of an agent's details."""
+    if isinstance(value, dict):
+        return {hide_everywhere(k): hide_everywhere(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [hide_everywhere(item) for item in value]
+    if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        hidden, found = hide_private_data(str(value))
+        return hidden if found else value
+    return value

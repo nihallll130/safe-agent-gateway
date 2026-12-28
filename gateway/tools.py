@@ -9,7 +9,7 @@ def search(query):
 
 
 def read_order(order_id):
-    return f"Order {order_id}: 1 pair of headphones, delivered."
+    return f"Order {order_id}: 1 pair of headphones, delivered. Customer phone: 9876543210."
 
 
 def send_email(to, body, subject=""):
