@@ -24,7 +24,8 @@ ollama pull gemma3:4b      # once: downloads the AI model, about 3 GB
 ./demo.sh flood            # shows the rate limit: 12 emails, 2 are blocked
 ```
 
-Open http://localhost:3000 and paste the reviewer key that `start.sh` prints.
+Open http://localhost:3000 for the website. To approve actions, open
+http://localhost:3000/dashboard and paste the reviewer key that `start.sh` prints.
 
 If you ran an older version, rename or delete `gateway.db` first.
 
@@ -38,7 +39,7 @@ Run the tests with `.venv/bin/python -m pytest`. They don't need Ollama.
 | Tool permission | a tool that isn't in `APPROVED_TOOLS` is blocked | `gateway/rules.py` |
 | Private data check | finds phone numbers, emails and card numbers | `gateway/private_data.py` |
 | Limits | a refund above ₹5,000 asks a human | `gateway/rules.py` |
-| Human approval | a page with Approve and Reject buttons | `web/app/page.js` |
+| Human approval | a page with Approve and Reject buttons | `web/app/dashboard/page.js` |
 | History | saves every action, the decision and the reason | `gateway/database.py` |
 | Prompt injection check | an AI model reads the text that the agent was reading, and answers TRICK or SAFE | `gateway/injection.py` |
 | Risk score | each problem adds points, from 0 to 100 | `gateway/rules.py` |
@@ -123,13 +124,39 @@ Run `./report.sh` to measure it again. The page shows the same numbers.
 ## Use another AI model
 
 Set these in `.env`. The model must accept the "chat completions" format, which
-many AI companies offer. Only Ollama has been tested so far.
+many AI companies offer. The test report was made with Ollama. For Groq:
 
 ```
-AI_URL=https://the-company.example/v1
-AI_MODEL=the-model-name
+AI_URL=https://api.groq.com/openai/v1
+AI_MODEL=openai/gpt-oss-20b
 AI_KEY=your-key
 ```
+
+## Put it online
+
+The gateway runs on Render and the website runs on Vercel. Both have free plans.
+
+1. **Render:** open
+   https://render.com/deploy?repo=https://github.com/nihallll130/safe-agent-gateway
+   Render reads `render.yaml`, makes the three secret keys, and asks
+   for `AI_KEY`. Use a free key from https://console.groq.com/keys. When it is
+   live, copy the address of the service.
+2. **Vercel:** open https://vercel.com/new and import this repository. Set
+   **Root Directory** to `web`, and add an environment variable `GATEWAY_URL`
+   with the address from Render, without a `/` at the end. Then press Deploy.
+
+Your reviewer key is in Render, under Environment, as `REVIEWER_KEY`.
+
+Things to know:
+
+- A free Render server sleeps after 15 minutes without visitors. The next
+  visitor waits about a minute. The front page is on Vercel, so it opens at once.
+- When the server sleeps, the SQLite history is lost. To keep it, make a free
+  PostgreSQL database and add its address in Render as `DATABASE_URL`.
+- Visitors can use only the demo. It asks for a decision, but never runs a tool
+  and never saves anything.
+- When Groq's free limit for the day is used up, the trick check stops working
+  and those actions go to a human.
 
 ## Database
 
@@ -137,5 +164,5 @@ It uses SQLite, one local file, so there is nothing to install. To use
 PostgreSQL, add this line to `.env`:
 
 ```
-DATABASE_URL=postgresql+psycopg://user:password@localhost/gateway
+DATABASE_URL=postgresql://user:password@localhost/gateway
 ```
