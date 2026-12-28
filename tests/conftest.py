@@ -5,5 +5,6 @@ import tempfile
 # Set TEST_DATABASE_URL to run the same tests on PostgreSQL.
 folder = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{folder}/test.db")
-os.environ["AGENT_KEY"] = "test-agent-key"
+os.environ["SUPPORT_AGENT_KEY"] = "test-support-key"
+os.environ["FINANCE_AGENT_KEY"] = "test-finance-key"
 os.environ["REVIEWER_KEY"] = "test-reviewer-key"

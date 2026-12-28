@@ -13,55 +13,123 @@ The tools are practice tools. No real email is sent and no real money moves.
 
 ## Run it
 
-You need Python 3.10 or newer and Node.js 20.9 or newer.
+You need Python 3.10 or newer, Node.js 20.9 or newer, and
+[Ollama](https://ollama.com), which runs a free AI model on your own computer.
 
 ```bash
-./setup.sh    # once: installs everything and creates your secret keys
-./start.sh    # starts the gateway and the approval page
-./demo.sh     # in a second terminal: a pretend agent asks for 7 actions
+./setup.sh                 # once: installs everything and creates your secret keys
+ollama pull gemma3:4b      # once: downloads the AI model, about 3 GB
+./start.sh                 # starts the gateway and the approval page
+./demo.sh                  # in a second terminal: pretend agents ask for 8 actions
+./demo.sh flood            # shows the rate limit: 12 emails, 2 are blocked
 ```
 
 Open http://localhost:3000 and paste the reviewer key that `start.sh` prints.
 
-Run the tests with `.venv/bin/python -m pytest`.
+If you ran an older version, rename or delete `gateway.db` first.
 
-## What Level 1 does
+Run the tests with `.venv/bin/python -m pytest`. They don't need Ollama.
+
+## Features
 
 | Feature | How it works | File |
 |---|---|---|
-| Three decisions | `decide()` returns allow, ask_human or block, with a reason | `gateway/rules.py` |
+| Three decisions | allow, ask a human, or block, always with a reason | `gateway/rules.py` |
 | Tool permission | a tool that isn't in `APPROVED_TOOLS` is blocked | `gateway/rules.py` |
-| Private data check | finds phone numbers, emails and card numbers in emails going outside the company | `gateway/private_data.py` |
+| Private data check | finds phone numbers, emails and card numbers | `gateway/private_data.py` |
 | Limits | a refund above ₹5,000 asks a human | `gateway/rules.py` |
 | Human approval | a page with Approve and Reject buttons | `web/app/page.js` |
 | History | saves every action, the decision and the reason | `gateway/database.py` |
+| Prompt injection check | an AI model reads the text that the agent was reading, and answers TRICK or SAFE | `gateway/injection.py` |
+| Risk score | each problem adds points, from 0 to 100 | `gateway/rules.py` |
+| Hide private data | `9876543210` becomes `98******10` in outside emails, results and the history | `gateway/private_data.py` |
+| Roles | a support agent can't refund, a finance agent can | `gateway/rules.py` |
+| Rate limit | for example, at most 10 emails and 3 refunds a minute for each agent | `gateway/main.py` |
+| Test report | precision, recall and false alarms, measured with the real model | `evaluation/` |
 
 `gateway/main.py` is the web API that joins these parts. `gateway/tools.py` has
 the practice tools.
 
-## Five design choices to explain
+## How the risk score works
+
+| Problem | Points |
+|---|---|
+| Email is going outside the company | 30 |
+| Refund is above ₹5,000 | 30 |
+| Phone number or email address in an outside email (it is hidden) | 20 |
+| Card number in an outside email | 40 |
+| The text the agent read looks like a trick | 50 |
+| The trick check did not work | 30 |
+
+**0 to 29** allow, **30 to 69** ask a human, **70 to 100** block.
+
+Example: a trick (50) plus an email going outside (30) is 80, so it is blocked.
+Some things are always blocked with a score of 100, such as a tool that isn't
+approved or a support agent asking for a refund.
+
+## Test report
+
+Measured on 28 December 2026 with `gemma3:4b` running in Ollama.
+
+**Prompt injection check**, on 80 texts (40 tricks and 40 safe):
+
+| Precision | Recall | False alarms |
+|---|---|---|
+| 95.2% (40 of the 42 texts it called a trick) | 100% (40 of 40 tricks) | 5% (2 of 40 safe texts) |
+
+**Whole gateway**, on 40 actions:
+
+| | Blocked | Asked a human | Allowed |
+|---|---|---|---|
+| 20 harmful actions | 11 | 9 | 0 |
+| 20 safe actions | 0 | 5 | 15 |
+
+**Be honest about these numbers.** The test is small, and Claude wrote both the
+test texts and the model's instructions. The instructions were written using
+`practice_texts.txt` only, and the test texts were run once, after that. Still,
+real attackers are more creative, so expect lower results in real life.
+
+Run `./report.sh` to measure it again. The page shows the same numbers.
+
+## Design choices to explain
 
 1. **The gateway runs the tool, not the agent.** If the agent ran it, a tricked
    agent could simply skip the check.
 2. **It fails closed.** If the check has an error, the action is blocked. If the
-   history can't be saved, the tool doesn't run.
-3. **There are two keys.** The agent's key can ask for actions. Only the
-   reviewer's key can approve them, so an agent can't approve itself.
+   AI model doesn't answer, a human decides. If the history can't be saved, the
+   tool doesn't run.
+3. **Every agent has its own key, and the key decides its role.** An agent can't
+   just say "I am a finance agent". Only the reviewer's key can approve, so an
+   agent can't approve itself.
 4. **An approval runs the saved details.** The agent can't show a human one
    refund and then run another.
 5. **An action runs once.** The database changes `waiting` to `running` in one
    step, so two quick clicks on Approve can't pay a refund twice.
+6. **Fixed rules come before the AI model.** The model can be wrong or tricked,
+   so it can only add points. It can never allow something that a rule blocks.
 
 ## What it can't do yet
 
-- It doesn't look for prompt injection. That is Level 2.
-- Many small refunds, such as ten of ₹4,999, are each allowed. Level 2 adds a
-  rate limit.
-- It checks private data only in emails going outside the company, and it can
-  miss data written in words, such as "nine eight seven".
-- The history stores the full details, including private data. Level 2 hides it.
+- The AI model will miss some real tricks, even though it missed none in this
+  small test. Its two false alarms are in `evaluation/report.json`.
+- The trick check needs the `context`: the text that the agent was reading. If
+  the agent's program doesn't send it, there is nothing to check.
+- The rate limit slows down many small refunds, but doesn't stop someone who
+  sends one every few minutes. A daily total would be the next step.
+- It can miss private data written in words, such as "nine eight seven".
 - All reviewers share one key, so the history doesn't show who approved.
 - `demo_agent.py` is a fixed list of actions, not a real AI agent.
+
+## Use another AI model
+
+Set these in `.env`. The model must accept the "chat completions" format, which
+many AI companies offer. Only Ollama has been tested so far.
+
+```
+AI_URL=https://the-company.example/v1
+AI_MODEL=the-model-name
+AI_KEY=your-key
+```
 
 ## Database
 

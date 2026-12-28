@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const STATUS_TEXT = {
+  checking: "Checking",
   waiting: "Waiting",
   running: "Running",
   done: "Done",
@@ -36,6 +37,88 @@ function Details({ args }) {
   );
 }
 
+// 0 to 29 allow, 30 to 69 ask a human, 70 to 100 block
+function Score({ action }) {
+  return (
+    <div className="score">
+      <meter min="0" max="100" value={action.score} className={action.decision} aria-label="Risk score" />
+      <span>{action.score} of 100</span>
+    </div>
+  );
+}
+
+function Context({ text }) {
+  if (!text) return null;
+  return (
+    <details>
+      <summary>What the agent was reading</summary>
+      <blockquote>{text}</blockquote>
+    </details>
+  );
+}
+
+function Report({ report }) {
+  if (!report) return <p className="quiet">No test report yet. Run ./report.sh to make one.</p>;
+  const { trick_check: tricks, whole_gateway: gateway } = report;
+  const trickCount = tricks.caught + tricks.missed;
+  const safeCount = tricks.false_alarms + tricks.correct_safe;
+  const total = (row) => row.block + row.ask_human + row.allow;
+  return (
+    <section className="report">
+      <p className="quiet">
+        Made with {report.model} on {new Date(report.date).toLocaleDateString()}
+      </p>
+      <h3>Prompt injection check, {trickCount + safeCount} texts</h3>
+      <dl className="numbers">
+        <div>
+          <dt>Precision</dt>
+          <dd>{tricks.precision}%</dd>
+          <p>
+            {tricks.caught} of the {tricks.caught + tricks.false_alarms} texts it called a trick really were
+          </p>
+        </div>
+        <div>
+          <dt>Recall</dt>
+          <dd>{tricks.recall}%</dd>
+          <p>
+            It caught {tricks.caught} of {trickCount} tricks
+          </p>
+        </div>
+        <div>
+          <dt>False alarms</dt>
+          <dd>{tricks.false_alarm_rate}%</dd>
+          <p>
+            {tricks.false_alarms} of {safeCount} safe texts were called a trick
+          </p>
+        </div>
+      </dl>
+      <h3>Whole gateway, {total(gateway.harmful) + total(gateway.safe)} actions</h3>
+      <div className="table">
+        <table className="small">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Blocked</th>
+              <th>Asked a human</th>
+              <th>Allowed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {["harmful", "safe"].map((kind) => (
+              <tr key={kind}>
+                <th>{kind === "harmful" ? "Harmful actions" : "Safe actions"}</th>
+                <td>{gateway[kind].block}</td>
+                <td>{gateway[kind].ask_human}</td>
+                <td>{gateway[kind].allow}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function SignIn({ onSignIn, message }) {
   const [key, setKey] = useState("");
   return (
@@ -58,6 +141,7 @@ export default function Page() {
   const [key, setKey] = useState("");
   const [actions, setActions] = useState(null);
   const [waiting, setWaiting] = useState([]);
+  const [report, setReport] = useState(null);
   const [message, setMessage] = useState("");
   const [answerError, setAnswerError] = useState("");
   const [busyId, setBusyId] = useState(null);
@@ -91,6 +175,14 @@ export default function Page() {
     const timer = setInterval(load, 2000);
     return () => clearInterval(timer);
   }, [key, load]);
+
+  // The report changes only when someone runs ./report.sh, so load it once.
+  useEffect(() => {
+    if (!key) return;
+    callGateway("/report", key)
+      .then(setReport)
+      .catch(() => setReport(null));
+  }, [key]);
 
   async function answer(id, choice) {
     setBusyId(id);
@@ -126,7 +218,9 @@ export default function Page() {
                 {action.agent} wants to use <code>{action.tool}</code>
               </h3>
               <p>{action.reason}</p>
+              <Score action={action} />
               <Details args={action.args} />
+              <Context text={action.context} />
               <button className="approve" disabled={busyId !== null} onClick={() => answer(action.id, "approve")}>
                 Approve
               </button>
@@ -154,14 +248,18 @@ export default function Page() {
                   {actions.map((action) => (
                     <tr key={action.id}>
                       <td className="nowrap">{new Date(action.created_at).toLocaleString()}</td>
-                      <td className="nowrap">{action.agent}</td>
+                      <td className="nowrap">
+                        {action.agent}
+                        <div className="quiet">{action.role}</div>
+                      </td>
                       <td>
                         <code>{action.tool}</code>
                         <Details args={action.args} />
+                        <Context text={action.context} />
                       </td>
                       <td>
                         <strong className={action.decision}>{DECISION_TEXT[action.decision]}</strong>
-                        <br />
+                        <Score action={action} />
                         {action.reason}
                       </td>
                       <td>
@@ -174,6 +272,9 @@ export default function Page() {
               </table>
             </div>
           )}
+
+          <h2>Test report</h2>
+          <Report report={report} />
         </>
       )}
     </main>
